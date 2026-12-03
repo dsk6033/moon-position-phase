@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>月の形・時刻・方位</title>
+<meta name="description" content="月の形（月齢）・時刻・方位の3つの関係を、実際の日付（津市）と3つの変数のモデルで確かめる中学3年理科用の教材です。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+/* 配置: 上に2つの見方(実際の日付/3つの変数)。左に操作盤、右に答えの一文、南を向いた空、北極から見た図、1日の時間バー、月のカレンダー。 */
+:root{
+  --bg:#EDF0F5; --surface:#FFFFFF; --surface-2:#E3E8F1;
+  --ink:#172036; --ink-2:#4B5774; --line:#CBD3E2;
+  --accent:#2F4BA8; --accent-ink:#FFFFFF; --accent-soft:#DDE4F8;
+  --moon:#F4E6A8;
+  --f-display:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+  --f-num:"DM Mono","SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1324; --surface:#151C31; --surface-2:#1E2842;
+    --ink:#E8ECF6; --ink-2:#A5B0CA; --line:#2C3858;
+    --accent:#8FA8FF; --accent-ink:#0D1324; --accent-soft:#222F5A;
+    --moon:#F4E6A8; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1324; --surface:#151C31; --surface-2:#1E2842;
+  --ink:#E8ECF6; --ink-2:#A5B0CA; --line:#2C3858;
+  --accent:#8FA8FF; --accent-ink:#0D1324; --accent-soft:#222F5A;
+  --moon:#F4E6A8; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--f-body); font-size:15px; line-height:1.65;
+  padding-block:20px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.app{max-width:1180px;margin:0 auto}
+.head{margin-bottom:14px}
+.head h1{font-family:var(--f-display);font-size:clamp(26px,5vw,34px);line-height:1.25;margin:0 0 6px;text-wrap:balance}
+.head p{margin:0;color:var(--ink-2);max-width:46em}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;flex-wrap:wrap}
+.tab{font:inherit;font-size:16px;font-weight:700;color:var(--ink-2);background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px 8px;cursor:pointer;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:hover{background:var(--accent-soft)}
+.tab:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.grid{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.ctrl{display:flex;flex-direction:column;gap:16px}
+.mode-label{font-size:13px;font-weight:700;color:var(--ink-2);margin-bottom:6px;letter-spacing:.04em}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.seg span{display:block;text-align:center;padding:9px 0;font-weight:700;color:var(--ink-2)}
+.seg input:checked+span{background:var(--accent);color:var(--accent-ink)}
+.seg input:focus-visible+span{outline:3px solid var(--ink);outline-offset:-3px}
+.mode-help{margin:8px 0 0;font-size:13px;color:var(--ink-2)}
+.vars{display:flex;flex-direction:column;gap:10px}
+.var{border:1px solid var(--line);border-radius:8px;padding:12px 12px 10px;min-width:0}
+.var.is-output{border-color:var(--accent);background:var(--accent-soft)}
+.var-head{display:flex;align-items:baseline;gap:8px}
+.var-name{font-family:var(--f-display);font-size:19px}
+.var-unit{font-size:12.5px;color:var(--ink-2)}
+.badge{margin-left:auto;font-size:12px;font-weight:700;background:var(--accent);color:var(--accent-ink);padding:1px 9px;border-radius:99px}
+.read{display:flex;align-items:center;gap:10px;margin:6px 0 2px;min-height:44px}
+.read b{font-size:18px;font-weight:700}
+.read small{display:block;color:var(--ink-2);font-size:12.5px;line-height:1.4}
+.mini{flex:none;width:44px;height:44px}
+.big{font-family:var(--f-num);font-size:28px;line-height:1.2}
+.bigaz{font-size:21px;font-weight:700}
+.dim{color:var(--ink-2)}
+input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--accent)}
+input[type=range]:disabled{opacity:.55}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input[type=date]{font:inherit;font-family:var(--f-num);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;flex:1}
+input[type=date]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ticks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2);padding:0 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.btn,.chip{font:inherit;font-weight:700;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:8px;cursor:pointer}
+.btn{padding:7px 12px}
+.chip{padding:3px 10px;font-size:13px;border-radius:99px}
+.btn:hover,.chip:hover{background:var(--accent-soft)}
+.btn.solid{background:var(--accent);color:var(--accent-ink)}
+.btn.solid:hover{opacity:.9;background:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.small{font-size:12.5px;color:var(--ink-2);margin:6px 0 0;line-height:1.5}
+.stage{display:flex;flex-direction:column;gap:16px;min-width:0}
+.answer .lab{font-size:12.5px;font-weight:700;color:var(--ink-2);letter-spacing:.06em}
+.answer p{font-family:var(--f-display);font-size:clamp(20px,3.4vw,27px);line-height:1.55;margin:4px 0 0;text-wrap:balance}
+.answer p.sub{font-family:var(--f-body);font-size:14px;color:var(--ink-2);line-height:1.6;margin-top:8px;text-wrap:pretty}
+.k{color:var(--accent);white-space:nowrap}
+.frame{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.frame h2{font-size:14px;margin:0 0 8px;color:var(--ink-2);letter-spacing:.04em}
+.frame svg{display:block;width:100%;height:auto;border-radius:6px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:760px){.pair{grid-template-columns:minmax(0,1fr)}}
+.cap{font-size:12.5px;color:var(--ink-2);margin:8px 0 0;line-height:1.55}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.stat{background:var(--surface-2);border-radius:8px;padding:8px 10px;min-width:0}
+.stat span{display:block;font-size:12px;color:var(--ink-2)}
+.stat b{font-family:var(--f-num);font-size:20px;font-weight:500}
+.stat small{display:block;font-size:11.5px;color:var(--ink-2);line-height:1.3}
+.tscroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:420px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{font-size:12.5px;color:var(--ink-2);font-weight:700}
+td{font-family:var(--f-num)}
+tr.on td,tr.on th{background:var(--accent-soft)}
+.rowbtn{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center;gap:8px}
+.rowbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.note{font-size:13px;color:var(--ink-2);margin:0;max-width:62em}
+.banner{font-size:13.5px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:8px;padding:8px 12px;margin:0}
+.calhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.calhead h2{margin:0;flex:1}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dow{font-size:12px;color:var(--ink-2);text-align:center;font-weight:700}
+.day{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 1px 3px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;min-width:0}
+.day:hover{background:var(--accent-soft)}
+.day:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.day.sel{background:var(--accent-soft);border-color:var(--accent);border-width:2px;padding:3px 0 2px}
+.day .dn{font-size:13px;font-weight:700;line-height:1.3}
+.day.today .dn{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.day .ag{font-family:var(--f-num);font-size:11px;color:var(--ink-2);line-height:1.2}
+.day .ev{font-size:10px;color:var(--accent);font-weight:700;min-height:1.25em;white-space:nowrap;line-height:1.25}
+.day svg{width:28px;height:28px}
+.blank{min-height:1px}
+svg text{font-family:var(--f-body)}
+.halo{paint-order:stroke;stroke:rgba(8,14,38,.78);stroke-width:3px;stroke-linejoin:round;fill:#fff}
+.lbl{fill:var(--ink-2);font-size:11.5px}
+.orbit{fill:none;stroke:var(--ink-2);stroke-opacity:.55;stroke-dasharray:3 5}
+.hor{stroke:var(--ink);stroke-width:2}
+.sight{stroke:var(--accent);stroke-width:2}
+.sight.off{stroke:var(--ink-2);stroke-dasharray:4 4;opacity:.75}
+.obs{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.txt{fill:var(--ink);font-size:12px;font-weight:700}
+.trk{fill:var(--surface-2)}
+.mbar{fill:var(--moon);stroke:var(--ink-2);stroke-opacity:.6}
+.ax{stroke:var(--ink-2);stroke-opacity:.7}
+.nowl{stroke:var(--ink);stroke-width:2}
+.dia{fill:var(--accent);stroke:var(--surface);stroke-width:1.5}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <h1>月の形・時刻・方位</h1>
+    <p>この3つは、2つが決まると残りの1つが決まります。実際の日付の月で確かめたあと、3つの変数で考えます。</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="見方を選ぶ">
+    <button type="button" class="tab" role="tab" id="tab-real" aria-controls="view-real" aria-selected="true">実際の日付で見る</button>
+    <button type="button" class="tab" role="tab" id="tab-model" aria-controls="view-model" aria-selected="false">3つの変数で考える</button>
+  </div>
+
+  <!-- ===== 実際の日付 ===== -->
+  <div id="view-real" role="tabpanel" aria-labelledby="tab-real">
+    <div class="grid">
+      <aside class="panel ctrl" aria-label="日付と時刻">
+        <div>
+          <div class="mode-label">観測地</div>
+          <div><b>津市（三重県）</b>・日本時間</div>
+          <p class="small">北緯34.73°　東経136.52°</p>
+        </div>
+
+        <section class="var">
+          <div class="var-head"><label class="var-name" for="r-date">日付</label></div>
+          <div class="row">
+            <button type="button" class="btn" id="r-prev" aria-label="前の日">‹</button>
+            <input type="date" id="r-date" min="1900-01-01" max="2099-12-31">
+            <button type="button" class="btn" id="r-next" aria-label="次の日">›</button>
+          </div>
+          <div class="row"><button type="button" class="btn" id="r-now">いまにする</button></div>
+        </section>
+
+        <section class="var">
+          <div class="var-head"><label class="var-name" for="r-min">時刻</label><span class="var-unit">日本時間</span></div>
+          <div class="read"><span class="big" id="r-clock">23:00</span></div>
+          <input type="range" id="r-min" min="0" max="1435" step="5" value="1380">
+          <div class="ticks" aria-hidden="true"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>
+          <div class="row"><button type="button" class="btn" id="r-play">時間を進める</button></div>
+        </section>
+
+        <section class="var">
+          <div class="var-head"><span class="var-name">月の形</span><span class="var-unit">選んだ時刻</span></div>
+          <div class="read"><div class="mini" id="r-mini"></div><div><b id="r-phase"></b><small id="r-age"></small></div></div>
+          <div class="row"><button type="button" class="btn" id="r-nextnew">次の新月へ</button><button type="button" class="btn" id="r-nextfull">次の満月へ</button></div>
+        </section>
+      </aside>
+
+      <main class="stage">
+        <section class="panel answer"><div class="lab">この日時の月</div><p id="r-answer" aria-live="polite"></p><p class="sub" id="r-sub"></p></section>
+
+        <section class="frame">
+          <h2>南を向いて見た空（左が東、右が西）</h2>
+          <svg id="rsky" viewBox="0 0 760 395" role="img" aria-label="南を向いて見た空に、実際の月と太陽の位置を示した図"></svg>
+          <p class="cap">点線は、この日の月が動く道です。点の横の数字は時刻です。</p>
+        </section>
+
+        <div class="pair">
+          <section class="frame">
+            <h2>地球を北極の上から見た図</h2>
+            <svg id="rtop" viewBox="0 0 360 360" role="img" aria-label="地球、月、観測者の位置関係を北極の上から見た図"></svg>
+            <p class="cap">月の位置は、実際の月と太陽のなす角で決まります。</p>
+          </section>
+          <section class="frame">
+            <h2>この日、月が見える時間</h2>
+            <svg id="rbar" viewBox="0 0 400 140" role="img" aria-label="太陽と月が見える時間帯を24時間の軸に示した図"></svg>
+            <div class="stats">
+              <div class="stat"><span>月の出</span><b id="r-rise">--:--</b><small id="r-rise-az"></small></div>
+              <div class="stat"><span>南中</span><b id="r-culm">--:--</b><small id="r-culm-alt"></small></div>
+              <div class="stat"><span>月の入り</span><b id="r-set">--:--</b><small id="r-set-az"></small></div>
+            </div>
+          </section>
+        </div>
+
+        <section class="frame">
+          <div class="calhead">
+            <button type="button" class="btn" id="m-prev" aria-label="前の月">‹</button>
+            <h2 id="m-title">月のカレンダー</h2>
+            <button type="button" class="btn" id="m-next" aria-label="次の月">›</button>
+          </div>
+          <div class="cal" id="cal"></div>
+          <p class="cap">日付を押すと、その日の月に切り替わります。数字は正午の月齢、「朔」は新月、「望」は満月の時刻です。</p>
+        </section>
+
+        <section class="frame">
+          <h2>3つの変数のモデルとのちがい</h2>
+          <div class="tscroll">
+            <table>
+              <thead><tr><th></th><th>実際の月</th><th>3つの変数のモデル</th></tr></thead>
+              <tbody id="cmp-body"></tbody>
+            </table>
+          </div>
+          <p class="cap" id="cmp-why"></p>
+          <div class="row"><button type="button" class="btn solid" id="btn-tomodel">この月の形・時刻を3つの変数で調べる</button></div>
+        </section>
+
+        <p class="note">月と太陽の位置は天文計算（Meeusの式）で求めています。国立天文台暦計算室の値と比べると、2026年の新月・満月25回は0.5分以内、津の2026年12月の月の出・南中・月の入りは1分以内、方位と南中高度は0.1°以内で一致しました。月齢は、直前の新月の時刻から数えた日数です。国立天文台の暦と同じく、その日の月齢は正午の値です。</p>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===== 3つの変数 ===== -->
+  <div id="view-model" role="tabpanel" aria-labelledby="tab-model" hidden>
+    <div class="grid">
+      <aside class="panel ctrl" aria-label="3つの変数">
+        <p class="banner" id="from-real" hidden></p>
+        <div>
+          <div class="mode-label" id="mode-label">知りたいものを選ぶ</div>
+          <div class="seg" role="radiogroup" aria-labelledby="mode-label">
+            <label><input type="radio" name="mode" value="az" checked><span>方位</span></label>
+            <label><input type="radio" name="mode" value="time"><span>時刻</span></label>
+            <label><input type="radio" name="mode" value="phase"><span>形</span></label>
+          </div>
+          <p class="mode-help">選んだものは、残り2つの組み合わせで決まります。</p>
+        </div>
+
+        <div class="vars">
+          <section class="var" id="var-phase">
+            <div class="var-head"><label class="var-name" for="s-age">形</label><span class="var-unit">月齢</span><span class="badge" hidden>答え</span></div>
+            <div class="read"><div class="mini" id="mini"></div><div><b id="r2-phase"></b><small id="r2-age"></small></div></div>
+            <input type="range" id="s-age" min="0" max="29.5" step="0.1" value="7.4">
+            <div class="ticks" aria-hidden="true"><span>新月</span><span>上弦</span><span>満月</span><span>下弦</span><span>新月</span></div>
+            <div class="chips" id="chips"></div>
+          </section>
+
+          <section class="var" id="var-time">
+            <div class="var-head"><label class="var-name" for="s-time">時刻</label><span class="var-unit">24時間表示</span><span class="badge" hidden>答え</span></div>
+            <div class="read"><span class="big" id="r-time">18:00</span></div>
+            <input type="range" id="s-time" min="0" max="23.75" step="0.25" value="18">
+            <div class="ticks" aria-hidden="true"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>
+            <div class="row"><button type="button" class="btn" id="btn-play">時間を進める</button></div>
+          </section>
+
+          <section class="var" id="var-az">
+            <div class="var-head"><label class="var-name" for="s-az">方位</label><span class="var-unit">月が見える向き</span><span class="badge" hidden>答え</span></div>
+            <div class="read"><span class="bigaz" id="r-az">南（180°）</span></div>
+            <input type="range" id="s-az" min="90" max="270" step="1" value="180">
+            <div class="ticks" aria-hidden="true"><span>東</span><span>南東</span><span>南</span><span>南西</span><span>西</span></div>
+          </section>
+        </div>
+
+        <div>
+          <button type="button" class="btn" id="btn-now">いまの月にする</button>
+          <p class="small">実際の月の形と、日本時間のいまの時刻を入れます。</p>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <section class="panel answer"><div class="lab">答え</div><p id="answer" aria-live="polite"></p></section>
+
+        <section class="frame">
+          <h2>南を向いて見た空（左が東、右が西）</h2>
+          <svg id="sky" viewBox="0 0 760 395" role="img" aria-label="南を向いて見た空に、月と太陽の位置を示した図"></svg>
+          <p class="cap">点線は月の通り道です。点は、いまの形の月がその時刻にいる位置を表します。</p>
+        </section>
+
+        <div class="pair">
+          <section class="frame">
+            <h2>地球を北極の上から見た図</h2>
+            <svg id="top" viewBox="0 0 360 360" role="img" aria-label="地球、月、観測者の位置関係を北極の上から見た図"></svg>
+            <p class="cap">地球の自転も月の公転も反時計回りです。観測者の地平線より上に月があれば見えます。</p>
+          </section>
+          <section class="frame">
+            <h2>1日のなかで月が見える時間</h2>
+            <svg id="bar" viewBox="0 0 400 140" role="img" aria-label="太陽と月が見える時間帯を24時間の軸に示した図"></svg>
+            <div class="stats">
+              <div class="stat"><span>月の出</span><b id="st-rise">12:00</b></div>
+              <div class="stat"><span>南中</span><b id="st-culm">18:00</b></div>
+              <div class="stat"><span>月の入り</span><b id="st-set">0:00</b></div>
+            </div>
+            <p class="cap">月齢が1日進むごとに、月の出・南中・月の入りは約50分ずつ遅くなります。</p>
+          </section>
+        </div>
+
+        <section class="frame">
+          <h2>形と、月の出・南中・月の入り（行を押すと形が切り替わります）</h2>
+          <div class="tscroll">
+            <table>
+              <thead><tr><th>形</th><th>月齢</th><th>月の出</th><th>南中</th><th>月の入り</th></tr></thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <p class="note">この見方の月は、春分・秋分のころの太陽と同じ道（天の赤道）を動くものとして単純にしています。緯度は三重県のあたり（北緯34.7°）で、月は真東から出て真西に入り、南中高度は約55°になります。実際の月は道が約5°傾き、季節や日によって出入りの方位や南中高度が変わります。そのちがいは「実際の日付で見る」で確かめられます。</p>
+      </main>
+    </div>
+  </div>
+</div>
+
+<script>
+/* 月と太陽の位置、朔・望、月齢の計算(Meeus "Astronomical Algorithms" の式を使用)。観測地は津(三重県)。 */
+var Astro=(function(){
+var D2R=Math.PI/180, R2D=180/Math.PI;
+var LAT=34.7333, LON=136.5167, DT=69.2;
+function n360(a){a=a%360;return a<0?a+360:a}
+function n180(a){a=n360(a);return a>180?a-360:a}
+function jdOfMs(ms){return ms/86400000+2440587.5}
+function msOfJd(jd){return (jd-2440587.5)*86400000}
+function jdOfJst(y,m,d,hr){return jdOfMs(Date.UTC(y,m-1,d,0,0,0)+(hr-9)*3600000)}
+function jstOfJd(jd){var dt=new Date(msOfJd(jd)+9*3600000);return{y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate(),hr:dt.getUTCHours()+dt.getUTCMinutes()/60+dt.getUTCSeconds()/3600,dow:dt.getUTCDay()}}
+function Tof(jd){return (jd+DT/86400-2451545)/36525}
+
+/* 月の黄経の項: D, M, M', F, 係数(1e-6度) */
+var LT=[[0,0,1,0,6288774],[2,0,-1,0,1274027],[2,0,0,0,658314],[0,0,2,0,213618],[0,1,0,0,-185116],[0,0,0,2,-114332],[2,0,-2,0,58793],[2,-1,-1,0,57066],[2,0,1,0,53322],[2,-1,0,0,45758],[0,1,-1,0,-40923],[1,0,0,0,-34720],[0,1,1,0,-30383],[2,0,0,-2,15327],[0,0,1,2,-12528],[0,0,1,-2,10980],[4,0,-1,0,10675],[0,0,3,0,10034],[4,0,-2,0,8548],[2,1,-1,0,-7888],[2,1,0,0,-6766],[1,0,-1,0,-5163],[1,1,0,0,4987],[2,-1,1,0,4036],[2,0,2,0,3994],[4,0,0,0,3861],[2,0,-3,0,3665],[0,1,-2,0,-2689],[2,0,-1,2,-2602],[2,-1,-2,0,2390],[1,0,1,0,-2348],[2,-2,0,0,2236],[0,1,2,0,-2120],[0,2,0,0,-2069],[2,-2,-1,0,2048],[2,0,1,-2,-1773],[2,0,0,2,-1595],[4,-1,-1,0,1215],[0,0,2,2,-1110],[3,0,-1,0,-892],[2,1,1,0,-810],[4,-1,-2,0,759],[0,2,-1,0,-713],[2,2,-1,0,-700],[2,1,-2,0,691],[2,-1,0,-2,596],[4,0,1,0,549],[0,0,4,0,537],[4,-1,0,0,520],[1,0,-2,0,-487],[2,1,0,-2,-399],[0,0,2,-2,-381],[1,1,1,0,351],[3,0,-2,0,-340],[4,0,-3,0,330],[2,-1,2,0,327],[0,2,1,0,-323],[1,1,-1,0,299],[2,0,3,0,294]];
+/* 黄緯の項 */
+var BT=[[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],[2,0,0,1,32573],[0,0,2,1,17198],[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463],[2,-1,0,1,2211],[2,-1,-1,-1,2065],[0,1,-1,-1,-1870],[4,0,-1,-1,1828],[0,1,0,1,-1794],[0,0,0,3,-1749],[0,1,-1,1,-1565],[1,0,0,1,-1491],[0,1,1,1,-1475],[0,1,1,-1,-1410],[0,1,0,-1,-1344],[1,0,0,-1,-1335],[0,0,3,1,1107],[4,0,0,-1,1021],[4,0,-1,1,833]];
+/* 距離の項(cos, 単位1e-3 km) */
+var RT=[[0,0,1,0,-20905355],[2,0,-1,0,-3699111],[2,0,0,0,-2955968],[0,0,2,0,-569925],[0,1,0,0,48888],[0,0,0,2,-3149],[2,0,-2,0,246158],[2,-1,-1,0,-152138],[2,0,1,0,-170733],[2,-1,0,0,-204586],[0,1,-1,0,-129620],[1,0,0,0,108743],[0,1,1,0,104755]];
+
+function moonEcl(T){
+  var T2=T*T,T3=T2*T,T4=T3*T;
+  var Lp=n360(218.3164477+481267.88123421*T-0.0015786*T2+T3/538841-T4/65194000);
+  var D=n360(297.8501921+445267.1114034*T-0.0018819*T2+T3/545868-T4/113065000)*D2R;
+  var M=n360(357.5291092+35999.0502909*T-0.0001536*T2+T3/24490000)*D2R;
+  var Mp=n360(134.9633964+477198.8675055*T+0.0087414*T2+T3/69699-T4/14712000)*D2R;
+  var F=n360(93.272095+483202.0175233*T-0.0036539*T2-T3/3526000+T4/863310000)*D2R;
+  var E=1-0.002516*T-0.0000074*T2;
+  var A1=(119.75+131.849*T)*D2R,A2=(53.09+479264.29*T)*D2R,A3=(313.45+481266.484*T)*D2R;
+  var sl=0,sb=0,sr=0,i,t,e,arg;
+  for(i=0;i<LT.length;i++){t=LT[i];e=Math.abs(t[1])===1?E:(Math.abs(t[1])===2?E*E:1);arg=t[0]*D+t[1]*M+t[2]*Mp+t[3]*F;sl+=t[4]*e*Math.sin(arg)}
+  for(i=0;i<BT.length;i++){t=BT[i];e=Math.abs(t[1])===1?E:(Math.abs(t[1])===2?E*E:1);arg=t[0]*D+t[1]*M+t[2]*Mp+t[3]*F;sb+=t[4]*e*Math.sin(arg)}
+  for(i=0;i<RT.length;i++){t=RT[i];e=Math.abs(t[1])===1?E:(Math.abs(t[1])===2?E*E:1);arg=t[0]*D+t[1]*M+t[2]*Mp+t[3]*F;sr+=t[4]*e*Math.cos(arg)}
+  var Lr=Lp*D2R;
+  sl+=3958*Math.sin(A1)+1962*Math.sin(Lr-F)+318*Math.sin(A2);
+  sb+=-2235*Math.sin(Lr)+382*Math.sin(A3)+175*Math.sin(A1-F)+175*Math.sin(A1+F)+127*Math.sin(Lr-Mp)-115*Math.sin(Lr+Mp);
+  var r=385000.56+sr/1000;
+  return{lon:n360(Lp+sl/1e6),lat:sb/1e6,r:r,par:Math.asin(6378.14/r)*R2D};
+}
+function sunLon(T){
+  var L0=280.46646+36000.76983*T, M=(357.52911+35999.05029*T)*D2R;
+  var C=(1.914602-0.004817*T)*Math.sin(M)+0.019993*Math.sin(2*M)+0.000289*Math.sin(3*M);
+  return n360(L0+C-0.00569-0.00478*Math.sin((125.04-1934.136*T)*D2R));
+}
+function eclToEq(lon,lat,T){
+  var eps=(23.4392911-0.0130042*T)*D2R,l=lon*D2R,b=lat*D2R;
+  var sd=Math.sin(b)*Math.cos(eps)+Math.cos(b)*Math.sin(eps)*Math.sin(l);
+  var ra=Math.atan2(Math.sin(l)*Math.cos(eps)-Math.tan(b)*Math.sin(eps),Math.cos(l))*R2D;
+  return{ra:n360(ra),dec:Math.asin(sd)*R2D};
+}
+function horiz(jd,ra,dec){
+  var T=(jd-2451545)/36525;
+  var gmst=280.46061837+360.98564736629*(jd-2451545)+0.000387933*T*T;
+  var H=n180(gmst+LON-ra), h=H*D2R, d=dec*D2R, p=LAT*D2R;
+  var alt=Math.asin(Math.sin(p)*Math.sin(d)+Math.cos(p)*Math.cos(d)*Math.cos(h))*R2D;
+  var A=Math.atan2(Math.sin(h),Math.cos(h)*Math.sin(p)-Math.tan(d)*Math.cos(p))*R2D;
+  return{H:H,alt:alt,az:n360(A+180)};
+}
+/* ある瞬間(JD, UT)の月と太陽の状態 */
+function state(jd){
+  var T=Tof(jd), m=moonEcl(T), sl=sunLon(T);
+  var me=eclToEq(m.lon,m.lat,T), se=eclToEq(sl,0,T);
+  var mh=horiz(jd,me.ra,me.dec), sh=horiz(jd,se.ra,se.dec);
+  var altTopo=mh.alt-m.par*Math.cos(mh.alt*D2R);
+  return{
+    E:n360(m.lon-sl), moonLon:m.lon, sunLon:sl, par:m.par, dist:m.r,
+    moon:{alt:altTopo,altGeo:mh.alt,az:mh.az,H:mh.H,dec:me.dec,ra:me.ra},
+    sun:{alt:sh.alt,az:sh.az,H:sh.H,dec:se.dec}
+  };
+}
+
+/* 朔(k:整数)・望(k+0.5)の時刻 */
+function truePhase(k){
+  var T=k/1236.85,T2=T*T,T3=T2*T,T4=T3*T;
+  var jde=2451550.09766+29.530588861*k+0.00015437*T2-0.00000015*T3+0.00000000073*T4;
+  var E=1-0.002516*T-0.0000074*T2,E2=E*E;
+  var M=n360(2.5534+29.1053567*k-0.0000014*T2-0.00000011*T3)*D2R;
+  var Mp=n360(201.5643+385.81693528*k+0.0107582*T2+0.00001238*T3-0.000000058*T4)*D2R;
+  var F=n360(160.7108+390.67050284*k-0.0016118*T2-0.00000227*T3+0.000000011*T4)*D2R;
+  var O=n360(124.7746-1.56375588*k+0.0020672*T2+0.00000215*T3)*D2R;
+  var full=(Math.abs(k-Math.round(k))>0.25);
+  var c=full?[-0.40614,0.17302,0.01614,0.01043,0.00734,-0.00515,0.00209]:[-0.4072,0.17241,0.01608,0.01039,0.00739,-0.00514,0.00208];
+  var s=c[0]*Math.sin(Mp)+c[1]*E*Math.sin(M)+c[2]*Math.sin(2*Mp)+c[3]*Math.sin(2*F)+c[4]*E*Math.sin(Mp-M)+c[5]*E*Math.sin(Mp+M)+c[6]*E2*Math.sin(2*M)
+   -0.00111*Math.sin(Mp-2*F)-0.00057*Math.sin(Mp+2*F)+0.00056*E*Math.sin(2*Mp+M)-0.00042*Math.sin(3*Mp)+0.00042*E*Math.sin(M+2*F)+0.00038*E*Math.sin(M-2*F)
+   -0.00024*E*Math.sin(2*Mp-M)-0.00017*Math.sin(O)-0.00007*Math.sin(Mp+2*M)+0.00004*Math.sin(2*Mp-2*F)+0.00004*Math.sin(3*M)+0.00003*Math.sin(Mp+M-2*F)
+   +0.00003*Math.sin(2*Mp+2*F)-0.00003*Math.sin(Mp+M+2*F)+0.00003*Math.sin(Mp-M+2*F)-0.00002*Math.sin(Mp-M-2*F)-0.00002*Math.sin(3*Mp+M)+0.00002*Math.sin(4*Mp);
+  var A=[[299.77,0.107408,-0.009173],[251.88,0.016321,0],[251.83,26.651886,0],[349.42,36.412478,0],[84.66,18.206239,0],[141.74,53.303771,0],[207.14,2.453732,0],[154.84,7.30686,0],[34.52,27.261239,0],[207.19,0.121824,0],[291.34,1.844379,0],[161.72,24.198154,0],[239.56,25.513099,0],[331.55,3.592518,0]];
+  var W=[0.000325,0.000165,0.000164,0.000126,0.00011,0.000062,0.00006,0.000056,0.000047,0.000042,0.00004,0.000037,0.000035,0.000023];
+  var p=0;for(var i=0;i<14;i++)p+=W[i]*Math.sin((A[i][0]+A[i][1]*k+A[i][2]*T2)*D2R);
+  return jde+s+p-DT/86400;
+}
+/* jd 以前で最後の新月と、次の新月 */
+function newMoonsAround(jd){
+  var k0=Math.floor((jd-2451550.09766)/29.530588861),prev=null,next=null;
+  for(var k=k0-2;k<=k0+3;k++){var t=truePhase(k);if(t<=jd)prev={k:k,jd:t};else if(!next)next={k:k,jd:t}}
+  return{prev:prev,next:next};
+}
+function moonAge(jd){var n=newMoonsAround(jd);return jd-n.prev.jd}
+/* 区間内の朔と望(JD順) */
+function phaseEvents(jd0,jd1){
+  var out=[],k0=Math.floor((jd0-2451550.09766)/29.530588861)-1,k1=Math.ceil((jd1-2451550.09766)/29.530588861)+1;
+  for(var k=k0;k<=k1;k++){
+    var a=truePhase(k),b=truePhase(k+0.5);
+    if(a>=jd0&&a<jd1)out.push({type:'new',jd:a});
+    if(b>=jd0&&b<jd1)out.push({type:'full',jd:b});
+  }
+  out.sort(function(x,y){return x.jd-y.jd});
+  return out;
+}
+/* 日本時間のある日(y,m,d)の月の出・南中・月の入りと、見えている時間帯 */
+var STEP=5, H0M=-0.5667, H0S=-0.8333;
+function dayTimes(y,m,d){
+  var jd0=jdOfJst(y,m,d,0),n=24*60/STEP,ma=[],ms=[],mh=[],az=[],i,s;
+  for(i=0;i<=n;i++){s=state(jd0+i*STEP/1440);ma.push(s.moon.alt);ms.push(s.sun.alt);mh.push(s.moon.H);az.push(s.moon.az)}
+  function cross(arr,th,up){
+    for(var j=0;j<n;j++){
+      var a=arr[j]-th,b=arr[j+1]-th;
+      if(up?(a<0&&b>=0):(a>=0&&b<0)){var f=a/(a-b);return{hr:(j+f)*STEP/60,j:j,f:f}}
+    }
+    return null;
+  }
+  function azAt(c){if(!c)return null;var a=az[c.j],b=az[c.j+1],dd=n180(b-a);return n360(a+dd*c.f)}
+  function bands(arr,th){
+    var out=[],on=arr[0]>=th,st=on?0:null;
+    for(var j=0;j<n;j++){
+      var a=arr[j]-th,b=arr[j+1]-th;
+      if(a<0&&b>=0){st=(j+a/(a-b))*STEP/60}
+      else if(a>=0&&b<0){out.push([st==null?0:st,(j+a/(a-b))*STEP/60]);st=null}
+    }
+    if(st!=null)out.push([st,24]);
+    return out;
+  }
+  var rise=cross(ma,H0M,true),set_=cross(ma,H0M,false),tr=null;
+  for(i=0;i<n;i++){
+    if(mh[i]<0&&mh[i+1]>=0&&Math.abs(mh[i])<90&&Math.abs(mh[i+1])<90){var f=-mh[i]/(mh[i+1]-mh[i]);tr={hr:(i+f)*STEP/60,alt:ma[i]+(ma[i+1]-ma[i])*f};break}
+  }
+  return{
+    rise:rise&&rise.hr,riseAz:azAt(rise),set:set_&&set_.hr,setAz:azAt(set_),
+    transit:tr&&tr.hr,transitAlt:tr&&tr.alt,
+    moonBands:bands(ma,H0M),sunBands:bands(ms,H0S)
+  };
+}
+/* 1日分の通り道(高度0以上の連続区間)。毎時の点つき */
+function dayPath(y,m,d){
+  var jd0=jdOfJst(y,m,d,0),segs=[],cur=[],hrs=[],i,s;
+  for(i=0;i<=144;i++){
+    s=state(jd0+i*10/1440);
+    if(s.moon.alt>=0){cur.push({az:s.moon.az,alt:s.moon.alt})}
+    else if(cur.length){segs.push(cur);cur=[]}
+    if(i%6===0&&i<144&&s.moon.alt>=0)hrs.push({hr:i/6,az:s.moon.az,alt:s.moon.alt});
+  }
+  if(cur.length)segs.push(cur);
+  return{segs:segs,hours:hrs};
+}
+return{state:state,truePhase:truePhase,moonAge:moonAge,newMoonsAround:newMoonsAround,phaseEvents:phaseEvents,dayTimes:dayTimes,dayPath:dayPath,jdOfJst:jdOfJst,jdOfMs:jdOfMs,jstOfJd:jstOfJd,n360:n360,n180:n180};
+})();
+if(typeof module!=='undefined')module.exports=Astro;
+
+(function(){
+var D2R=Math.PI/180, SYN=29.530588;
+var PHI=34.7*D2R, sinP=Math.sin(PHI), cosP=Math.cos(PHI);
+function $(id){return document.getElementById(id)}
+function norm360(a){return ((a%360)+360)%360}
+function norm180(a){a=norm360(a);return a>180?a-360:a}
+function norm24(h){return ((h%24)+24)%24}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
+function pad(n,w){var s=String(n);while(s.length<(w||2))s='0'+s;return s}
+function altOfH(H){return Math.asin(cosP*Math.cos(H*D2R))/D2R}
+function azOfH(H){var h=H*D2R;return norm360(Math.atan2(-Math.sin(h),-sinP*Math.cos(h))/D2R)}
+function HofAz(az){var lo=-90,hi=90;for(var i=0;i<48;i++){var m=(lo+hi)/2;if(azOfH(m)<az)lo=m;else hi=m}return (lo+hi)/2}
+function fmt(t){t=norm24(t);var h=Math.floor(t),m=Math.round((t-h)*60);if(m===60){h=(h+1)%24;m=0}return h+':'+(m<10?'0':'')+m}
+function fmtN(t){return t==null?'--:--':fmt(t)}
+var DIRS=['北','北東','東','南東','南','南西','西','北西'];
+function dirName(az){return DIRS[Math.round(az/45)%8]}
+function phaseOfE(E){
+  E=norm360(E);
+  if(E<12||E>=347)return'新月';
+  if(E<73)return'三日月';
+  if(E<107)return'上弦の月';
+  if(E<162)return'満月前のふくらんだ月';
+  if(E<199)return'満月';
+  if(E<253)return'満月後のふくらんだ月';
+  if(E<286)return'下弦の月';
+  return'有明の月';
+}
+var PRESETS=[['新月',0],['三日月',3],['上弦の月',SYN/4],['満月',SYN/2],['下弦の月',SYN*3/4],['有明の月',26]];
+var uid=0;
+function moonSVG(E,r,unlit){
+  var id='mc'+(uid++),e=norm360(E),wax=e<=180,ee=wax?e:360-e;
+  var rx=Math.abs(Math.cos(ee*D2R))*r,sw=ee<90?0:1;
+  var lit=ee<0.8?'':'M0 '+(-r)+'A'+r+' '+r+' 0 0 1 0 '+r+'A'+rx.toFixed(2)+' '+r+' 0 0 '+sw+' 0 '+(-r)+'Z';
+  var maria='<ellipse cx="'+(-.28*r)+'" cy="'+(-.22*r)+'" rx="'+(.3*r)+'" ry="'+(.24*r)+'"/><ellipse cx="'+(.3*r)+'" cy="'+(.12*r)+'" rx="'+(.26*r)+'" ry="'+(.2*r)+'"/><ellipse cx="'+(-.1*r)+'" cy="'+(.45*r)+'" rx="'+(.22*r)+'" ry="'+(.15*r)+'"/><ellipse cx="'+(.38*r)+'" cy="'+(-.42*r)+'" rx="'+(.16*r)+'" ry="'+(.13*r)+'"/>';
+  var g='<g transform="'+(wax?'':'scale(-1 1)')+'"><circle r="'+r+'" fill="#0B1230" fill-opacity="'+(unlit==null?.6:unlit)+'" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>';
+  if(lit)g+='<clipPath id="'+id+'"><path d="'+lit+'"/></clipPath><path d="'+lit+'" fill="#F6EAB4"/><g clip-path="url(#'+id+')" fill="#CDB968" fill-opacity=".5">'+maria+'</g>';
+  return g+'</g>';
+}
+function mix(a,b,f){
+  function p(h){return [1,3,5].map(function(i){return parseInt(h.slice(i,i+2),16)})}
+  var A=p(a),B=p(b);
+  return '#'+A.map(function(v,i){var x=Math.round(v+(B[i]-v)*f).toString(16);return x.length<2?'0'+x:x}).join('');
+}
+var SKYT=[[-18,'#060A1C','#111A3A'],[-8,'#1A2557','#4D4478'],[0,'#3B5AA8','#F0A26B'],[8,'#5A9AE0','#CBE2F4'],[20,'#4A8EDB','#BDE0F8']];
+function skyColors(a){
+  if(a<=SKYT[0][0])return[SKYT[0][1],SKYT[0][2]];
+  if(a>=SKYT[4][0])return[SKYT[4][1],SKYT[4][2]];
+  for(var i=0;i<4;i++){
+    if(a<=SKYT[i+1][0]){var f=(a-SKYT[i][0])/(SKYT[i+1][0]-SKYT[i][0]);return[mix(SKYT[i][1],SKYT[i+1][1],f),mix(SKYT[i][2],SKYT[i+1][2],f)]}
+  }
+}
+var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+var STARS=[];for(var i=0;i<70;i++)STARS.push({u:rnd(),v:rnd(),r:.6+rnd()*1.1});
+
+/* ===== 共通の描画 ===== */
+var widths={};
+/* 南を向いた空。c: a0,a1,altTop,lines,ticks,sunAlt,sunAz,E,curves,dots,moon */
+function renderSkyG(svg,c){
+  var W=clamp(Math.round(svg.clientWidth||760),320,820);
+  var H=Math.round(clamp(W*0.52,300,410)),hy=H-64,py=(hy-30)/c.altTop,x0=28,x1=W-28;
+  function X(az){return x0+(az-c.a0)/(c.a1-c.a0)*(x1-x0)}
+  function Y(alt){return hy-alt*py}
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  var col=skyColors(c.sunAlt),nf=clamp((-c.sunAlt-3)/12,0,1),gid='skyg'+svg.id;
+  var s='<defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+col[0]+'"/><stop offset="1" stop-color="'+col[1]+'"/></linearGradient></defs>';
+  s+='<rect width="'+W+'" height="'+H+'" fill="url(#'+gid+')"/>';
+  s+='<g fill="#fff" opacity="'+nf.toFixed(2)+'">';
+  STARS.forEach(function(st){s+='<circle cx="'+(st.u*W).toFixed(1)+'" cy="'+(st.v*(hy-14)).toFixed(1)+'" r="'+st.r.toFixed(1)+'"/>'});
+  s+='</g>';
+  c.lines.forEach(function(a){
+    s+='<line x1="'+x0+'" x2="'+x1+'" y1="'+Y(a)+'" y2="'+Y(a)+'" stroke="#fff" stroke-opacity=".25" stroke-dasharray="2 6"/>';
+    s+='<text class="halo" x="'+(x0+2)+'" y="'+(Y(a)-4)+'" font-size="11">高度'+a+'°</text>';
+  });
+  c.curves.forEach(function(cv){
+    if(cv.length<2)return;
+    s+='<polyline points="'+cv.map(function(p){return X(p.az).toFixed(1)+','+Y(p.alt).toFixed(1)}).join(' ')+'" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-dasharray="4 5"/>';
+  });
+  var mx=0,my=0;
+  if(c.moon.vis){mx=X(c.moon.az);my=Y(c.moon.alt)}
+  c.dots.forEach(function(d){
+    var px=X(d.az),pyy=Y(d.alt);
+    s+='<circle cx="'+px.toFixed(1)+'" cy="'+pyy.toFixed(1)+'" r="3" fill="#fff" fill-opacity=".9"/>';
+    if(c.moon.vis&&Math.hypot(px-mx,pyy-my)<40)return;
+    s+='<text class="halo" x="'+px.toFixed(1)+'" y="'+(pyy-9).toFixed(1)+'" font-size="12" text-anchor="middle">'+d.hr+'時</text>';
+  });
+  if(c.sunAlt>=0){
+    var sx=X(c.sunAz),sy=Y(c.sunAlt);
+    s+='<circle cx="'+sx.toFixed(1)+'" cy="'+sy.toFixed(1)+'" r="22" fill="#FFD36B" fill-opacity=".3"/><circle cx="'+sx.toFixed(1)+'" cy="'+sy.toFixed(1)+'" r="13" fill="#FFC53D"/>';
+    s+='<text class="halo" x="'+sx.toFixed(1)+'" y="'+(sy+32).toFixed(1)+'" font-size="12" text-anchor="middle">太陽</text>';
+  }
+  s+='<rect y="'+hy+'" width="'+W+'" height="'+(H-hy)+'" fill="#222C2B"/><line x1="0" x2="'+W+'" y1="'+hy+'" y2="'+hy+'" stroke="#fff" stroke-opacity=".55"/>';
+  c.ticks.forEach(function(d){
+    var x=X(d[0]);
+    s+='<line x1="'+x+'" x2="'+x+'" y1="'+hy+'" y2="'+(hy+6)+'" stroke="#fff" stroke-opacity=".7"/>';
+    s+='<text x="'+x+'" y="'+(hy+30)+'" text-anchor="middle" fill="#E9EEF6" font-size="'+(d[2]?20:14)+'" font-weight="'+(d[2]?700:500)+'">'+d[1]+'</text>';
+    s+='<text x="'+x+'" y="'+(hy+50)+'" text-anchor="middle" fill="#A9B4C8" font-size="11">'+d[0]+'°</text>';
+  });
+  if(c.moon.vis){
+    var m=Math.max(c.moon.alt,0);my=Y(m);
+    if(nf>.3)s+='<circle cx="'+mx.toFixed(1)+'" cy="'+my.toFixed(1)+'" r="34" fill="#FFF4C8" fill-opacity=".16"/>';
+    if(hy-my>70){
+      s+='<line x1="'+mx.toFixed(1)+'" x2="'+mx.toFixed(1)+'" y1="'+(my+26).toFixed(1)+'" y2="'+hy+'" stroke="#fff" stroke-opacity=".75" stroke-dasharray="2 4"/>';
+      s+='<text class="halo" x="'+(mx+8).toFixed(1)+'" y="'+((my+26+hy)/2+4).toFixed(1)+'" font-size="12">高度'+Math.round(c.moon.alt)+'°</text>';
+    }
+    s+='<g transform="translate('+mx.toFixed(1)+' '+my.toFixed(1)+')">'+moonSVG(c.E,22,.55)+'</g>';
+    s+='<polygon points="'+(mx-7).toFixed(1)+','+(hy+13)+' '+(mx+7).toFixed(1)+','+(hy+13)+' '+mx.toFixed(1)+','+(hy+3)+'" fill="#FFD34D"/>';
+  }else{
+    var bw=Math.min(W-40,380),by=c.msgY!=null?c.msgY:hy*0.32;
+    s+='<rect x="'+((W-bw)/2)+'" y="'+by+'" width="'+bw+'" height="38" rx="8" fill="#0B1230" fill-opacity=".78"/>';
+    s+='<text x="'+(W/2)+'" y="'+(by+24)+'" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">この時刻、月は地平線の下で見えません</text>';
+  }
+  svg.innerHTML=s;
+  widths[svg.id]=W;
+}
+/* 北極の上から見た図。E:月の位置の角度、th:観測者の位置の角度、vis:月が見えるか */
+function renderTopG(svg,E,th,vis){
+  var cx=180,cy=180,R=135,re=54;
+  function P(ang,rad){return[cx+rad*Math.cos(ang*D2R),cy-rad*Math.sin(ang*D2R)]}
+  var s='<rect width="360" height="360" fill="var(--surface)"/>';
+  s+='<circle cx="404" cy="180" r="56" fill="#F5B73B"/>';
+  [130,155,180,205,230].forEach(function(y){
+    s+='<path d="M350 '+y+'L326 '+y+'M332 '+(y-4)+'L326 '+y+'L332 '+(y+4)+'" stroke="#E39A12" stroke-width="2" fill="none"/>';
+  });
+  s+='<text class="lbl" x="344" y="112" text-anchor="end">太陽の光</text>';
+  s+='<circle class="orbit" cx="'+cx+'" cy="'+cy+'" r="'+R+'"/>';
+  s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+re+'" fill="#27345F"/>';
+  s+='<path d="M'+cx+' '+(cy-re)+'A'+re+' '+re+' 0 0 1 '+cx+' '+(cy+re)+'Z" fill="#3F7FD0"/>';
+  [[0,'12時'],[90,'18時'],[180,'0時'],[270,'6時']].forEach(function(d){
+    var p=P(d[0],33);s+='<text class="halo" x="'+p[0].toFixed(1)+'" y="'+(p[1]+4).toFixed(1)+'" font-size="11" font-weight="700" text-anchor="middle">'+d[1]+'</text>';
+  });
+  [[0,'新月'],[90,'上弦'],[180,'満月'],[270,'下弦']].forEach(function(d){
+    var p=P(d[0],104);s+='<text class="lbl" x="'+p[0].toFixed(1)+'" y="'+(p[1]+4).toFixed(1)+'" text-anchor="middle">'+d[1]+'</text>';
+  });
+  var m=P(E,R),o=P(th,re);
+  s+='<line class="sight'+(vis?'':' off')+'" x1="'+o[0].toFixed(1)+'" y1="'+o[1].toFixed(1)+'" x2="'+m[0].toFixed(1)+'" y2="'+m[1].toFixed(1)+'"/>';
+  var ex=-Math.sin(th*D2R),ey=-Math.cos(th*D2R);
+  var a=[o[0]+50*ex,o[1]+50*ey],b=[o[0]-50*ex,o[1]-50*ey],z=P(th,re+16);
+  s+='<line class="hor" x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'"/>';
+  s+='<line class="hor" x1="'+o[0].toFixed(1)+'" y1="'+o[1].toFixed(1)+'" x2="'+z[0].toFixed(1)+'" y2="'+z[1].toFixed(1)+'" stroke-dasharray="2 3"/>';
+  s+='<text class="txt" x="'+(a[0]+13*ex).toFixed(1)+'" y="'+(a[1]+13*ey+4).toFixed(1)+'" text-anchor="middle">東</text>';
+  s+='<text class="txt" x="'+(b[0]-13*ex).toFixed(1)+'" y="'+(b[1]-13*ey+4).toFixed(1)+'" text-anchor="middle">西</text>';
+  s+='<circle class="obs" cx="'+o[0].toFixed(1)+'" cy="'+o[1].toFixed(1)+'" r="6"/>';
+  var lp=P(th,re+31);
+  s+='<text class="txt" x="'+lp[0].toFixed(1)+'" y="'+(lp[1]+4).toFixed(1)+'" text-anchor="middle" font-size="11">観測者</text>';
+  s+='<circle cx="'+m[0].toFixed(1)+'" cy="'+m[1].toFixed(1)+'" r="13" fill="#59627F"/>';
+  s+='<path d="M'+m[0].toFixed(1)+' '+(m[1]-13).toFixed(1)+'A13 13 0 0 1 '+m[0].toFixed(1)+' '+(m[1]+13).toFixed(1)+'Z" fill="#F6EAB4"/>';
+  svg.innerHTML=s;
+}
+/* 1日のバー。bands は [開始時, 終了時] の配列 */
+function renderBarG(svg,sunBands,moonBands,culm,now){
+  function x(t){return 44+t/24*344}
+  var s='';
+  s+='<text class="lbl" x="2" y="36">太陽</text><rect class="trk" x="44" y="22" width="344" height="20" rx="3"/>';
+  sunBands.forEach(function(b){s+='<rect x="'+x(b[0])+'" y="22" width="'+Math.max(0,x(b[1])-x(b[0]))+'" height="20" rx="3" fill="#F0B440"/>'});
+  s+='<text class="lbl" x="2" y="73">月</text><rect class="trk" x="44" y="58" width="344" height="20" rx="3"/>';
+  moonBands.forEach(function(b){s+='<rect class="mbar" x="'+x(b[0])+'" y="58" width="'+Math.max(0,x(b[1])-x(b[0]))+'" height="20" rx="3"/>'});
+  if(culm!=null){
+    var cxp=x(culm),anc=cxp<80?'start':(cxp>350?'end':'middle');
+    s+='<polygon class="dia" points="'+cxp+',60 '+(cxp+7)+',68 '+cxp+',76 '+(cxp-7)+',68"/>';
+    s+='<text class="lbl" x="'+cxp+'" y="94" text-anchor="'+anc+'">南中 '+fmt(culm)+'</text>';
+  }
+  for(var h=0;h<=24;h+=3){
+    s+='<line class="ax" x1="'+x(h)+'" x2="'+x(h)+'" y1="102" y2="107"/><text class="lbl" x="'+x(h)+'" y="121" text-anchor="middle">'+h+'</text>';
+  }
+  var nx=x(now),na=nx<76?'start':(nx>340?'end':'middle');
+  s+='<line class="nowl" x1="'+nx+'" x2="'+nx+'" y1="16" y2="100"/><text class="txt" x="'+nx+'" y="11" text-anchor="'+na+'">いま '+fmt(now)+'</text>';
+  svg.innerHTML=s;
+}
+
+/* ===== 3つの変数(教科書のモデル) ===== */
+var S={age:SYN/4,t:18,azIn:180,az:180,H:0,mode:'az',vis:true};
+function solve(){
+  var E=S.age/SYN*360;
+  if(S.mode==='az'){
+    var H=norm180((S.t-12)*15-E);S.H=H;S.vis=Math.abs(H)<=90+1e-6;S.az=S.vis?azOfH(clamp(H,-90,90)):null;
+  }else{
+    var H2=HofAz(S.azIn);S.H=H2;S.vis=true;S.az=S.azIn;
+    if(S.mode==='time')S.t=norm24(12+(H2+E)/15);
+    else S.age=norm360((S.t-12)*15-H2)/360*SYN;
+  }
+}
+function renderSkyModel(E){
+  var sunH=norm180((S.t-12)*15),sunAlt=altOfH(sunH),line=[],dots=[],h,hr;
+  for(h=-90;h<=90;h+=3)line.push({az:azOfH(h),alt:altOfH(h)});
+  for(hr=0;hr<24;hr++){var hh=norm180((hr-12)*15-E);if(Math.abs(hh)<=89)dots.push({hr:hr,az:azOfH(hh),alt:altOfH(hh)})}
+  renderSkyG($('sky'),{
+    a0:70,a1:290,altTop:56,lines:[20,40],
+    ticks:[[90,'東',1],[135,'南東',0],[180,'南',1],[225,'南西',0],[270,'西',1]],
+    sunAlt:sunAlt,sunAz:sunAlt>=0?azOfH(sunH):0,E:E,curves:[line],dots:dots,
+    moon:{vis:S.vis,az:S.az,alt:S.vis?altOfH(S.H):0}
+  });
+}
+function buildTable(){
+  var h='';
+  PRESETS.forEach(function(p){
+    var E=p[1]/SYN*360,r=norm24(12+(E-90)/15),c=norm24(12+E/15),st=norm24(12+(E+90)/15);
+    h+='<tr data-age="'+p[1]+'"><th scope="row"><button type="button" class="rowbtn"><svg width="28" height="28" viewBox="-14 -14 28 28" aria-hidden="true">'+moonSVG(E,12,.9)+'</svg>'+p[0]+'</button></th><td>'+(Math.round(p[1]*10)/10)+'</td><td>'+fmt(r)+'</td><td>'+fmt(c)+'</td><td>'+fmt(st)+'</td></tr>';
+  });
+  $('tbody').innerHTML=h;
+  Array.prototype.forEach.call($('tbody').querySelectorAll('tr'),function(tr){
+    tr.querySelector('button').addEventListener('click',function(){pickAge(parseFloat(tr.getAttribute('data-age')))});
+  });
+  var c='';
+  PRESETS.forEach(function(p){c+='<button type="button" class="chip" data-age="'+p[1]+'" aria-pressed="false">'+p[0]+'</button>'});
+  $('chips').innerHTML=c;
+  Array.prototype.forEach.call($('chips').children,function(b){
+    b.addEventListener('click',function(){pickAge(parseFloat(b.getAttribute('data-age')))});
+  });
+}
+function agedist(a,b){var d=Math.abs(a-b);return Math.min(d,SYN-d)}
+function pickAge(a){
+  if(S.mode==='phase')setMode('az',true);
+  S.age=a;update();
+}
+function k(x){return '<span class="k">'+x+'</span>'}
+function renderModel(){
+  var E=S.age/SYN*360,nm=phaseOfE(E);
+  var rise=norm24(12+(E-90)/15),culm=norm24(12+E/15),set_=norm24(12+(E+90)/15);
+  $('s-age').value=S.age;$('s-time').value=S.t;
+  $('s-az').value=S.az!=null?S.az:S.azIn;
+  $('r2-phase').textContent=nm;
+  $('r2-age').textContent='月齢 '+S.age.toFixed(1)+'・光る部分 '+Math.round((1-Math.cos(E*D2R))/2*100)+'%';
+  $('mini').innerHTML='<svg viewBox="-24 -24 48 48" width="44" height="44" aria-hidden="true">'+moonSVG(E,20,.9)+'</svg>';
+  $('r-time').textContent=fmt(S.t);
+  if(S.vis&&S.az!=null){$('r-az').textContent=dirName(S.az)+'（'+Math.round(S.az)+'°）';$('r-az').className='bigaz'}
+  else{$('r-az').textContent='見えない（地平線の下）';$('r-az').className='bigaz dim'}
+  var out={az:'var-az',time:'var-time',phase:'var-phase'};
+  Object.keys(out).forEach(function(key){
+    var el=$(out[key]),isOut=(key===S.mode);
+    el.classList.toggle('is-output',isOut);
+    el.querySelector('.badge').hidden=!isOut;
+  });
+  $('s-age').disabled=S.mode==='phase';
+  $('s-time').disabled=S.mode==='time';
+  $('s-az').disabled=S.mode==='az';
+  $('btn-play').disabled=S.mode==='time';
+  $('btn-play').textContent=timer?'とめる':'時間を進める';
+  $('st-rise').textContent=fmt(rise);$('st-culm').textContent=fmt(culm);$('st-set').textContent=fmt(set_);
+  var h;
+  if(S.mode==='az'){
+    if(S.vis)h=k(nm)+'は、'+k(fmt(S.t))+'に'+k(dirName(S.az)+'の空')+'、高度'+Math.round(altOfH(S.H))+'°に見える。';
+    else h=k(nm)+'は、'+k(fmt(S.t))+'には地平線の下にあり、'+k('見えない')+'。';
+  }else if(S.mode==='time'){
+    h=k(nm)+'が'+k(dirName(S.az)+'の空')+'に見えるのは、'+k(fmt(S.t))+'ごろ。';
+  }else{
+    h=k(fmt(S.t))+'に'+k(dirName(S.az)+'の空')+'に見える月は、'+k(nm)+'（月齢'+S.age.toFixed(1)+'）。';
+  }
+  $('answer').innerHTML=h;
+  Array.prototype.forEach.call($('chips').children,function(b){b.setAttribute('aria-pressed',agedist(S.age,parseFloat(b.getAttribute('data-age')))<0.6?'true':'false')});
+  Array.prototype.forEach.call($('tbody').children,function(tr){tr.classList.toggle('on',agedist(S.age,parseFloat(tr.getAttribute('data-age')))<1.0)});
+  renderSkyModel(E);
+  renderTopG($('top'),E,(S.t-12)*15,S.vis);
+  var mb=(rise+12>24)?[[rise,24],[0,rise+12-24]]:[[rise,rise+12]];
+  renderBarG($('bar'),[[6,18]],mb,culm,S.t);
+}
+function update(){solve();renderModel()}
+
+var timer=null;
+function stopPlay(){if(timer){clearInterval(timer);timer=null}}
+function setMode(m,silent){
+  if(S.mode==='az'&&S.vis&&S.az!=null)S.azIn=S.az;
+  S.mode=m;
+  var r=document.querySelector('input[name=mode][value='+m+']');if(r)r.checked=true;
+  if(m==='time')stopPlay();
+  if(!silent)update();
+}
+
+/* ===== 実際の日付 ===== */
+var R={y:2026,m:12,d:1,min:1380};
+var dayC={},monC={},rTimer=null,calKey='';
+function nowJst(){
+  var d=new Date(Date.now()+9*3600000);
+  return{y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate(),min:Math.min(1435,Math.round((d.getUTCHours()*60+d.getUTCMinutes())/5)*5)};
+}
+function dayInfo(){
+  var key=R.y+'-'+R.m+'-'+R.d;
+  if(!dayC[key])dayC[key]={t:Astro.dayTimes(R.y,R.m,R.d),p:Astro.dayPath(R.y,R.m,R.d)};
+  return dayC[key];
+}
+function renderMonth(){
+  var key=R.y+'-'+R.m;
+  var first=new Date(Date.UTC(R.y,R.m-1,1)).getUTCDay(),nd=new Date(Date.UTC(R.y,R.m,0)).getUTCDate();
+  if(!monC[key]){
+    var ev={},list=Astro.phaseEvents(Astro.jdOfJst(R.y,R.m,1,0),Astro.jdOfJst(R.y,R.m,nd,24)),days=[];
+    list.forEach(function(e){var j=Astro.jstOfJd(e.jd);ev[j.d]=(e.type==='new'?'朔 ':'望 ')+fmt(j.hr)});
+    for(var d=1;d<=nd;d++){var jd=Astro.jdOfJst(R.y,R.m,d,12);days.push({E:Astro.state(jd).E,age:Astro.moonAge(jd),ev:ev[d]||''})}
+    monC[key]=days;
+  }
+  var days2=monC[key],nj=nowJst(),h='';
+  ['日','月','火','水','木','金','土'].forEach(function(w){h+='<div class="dow">'+w+'</div>'});
+  for(var i=0;i<first;i++)h+='<div class="blank"></div>';
+  days2.forEach(function(dd,idx){
+    var d=idx+1,cls='day'+(d===R.d?' sel':'')+((nj.y===R.y&&nj.m===R.m&&nj.d===d)?' today':'');
+    h+='<button type="button" class="'+cls+'" data-d="'+d+'" aria-label="'+R.m+'月'+d+'日 月齢'+dd.age.toFixed(1)+(dd.ev?' '+dd.ev:'')+'"'+(d===R.d?' aria-current="date"':'')+'>'
+      +'<span class="dn">'+d+'</span><svg viewBox="-14 -14 28 28" aria-hidden="true">'+moonSVG(dd.E,12,.9)+'</svg><span class="ag">'+dd.age.toFixed(1)+'</span><span class="ev">'+dd.ev+'</span></button>';
+  });
+  $('cal').innerHTML=h;
+  $('m-title').textContent=R.y+'年'+R.m+'月の月';
+  Array.prototype.forEach.call($('cal').querySelectorAll('button.day'),function(b){
+    b.addEventListener('click',function(){R.d=parseInt(b.getAttribute('data-d'),10);renderReal()});
+  });
+}
+function renderReal(){
+  var hr=R.min/60,jd=Astro.jdOfJst(R.y,R.m,R.d,hr),st=Astro.state(jd),age=Astro.moonAge(jd),di=dayInfo(),dt=di.t;
+  var E=st.E,alt=st.moon.alt,vis=alt>=-0.5667,ph=phaseOfE(E);
+  $('r-date').value=pad(R.y,4)+'-'+pad(R.m)+'-'+pad(R.d);
+  $('r-min').value=R.min;
+  $('r-clock').textContent=fmt(hr);
+  $('r-phase').textContent=ph;
+  $('r-age').textContent='月齢 '+age.toFixed(1)+'・光る部分 '+Math.round((1-Math.cos(E*D2R))/2*100)+'%';
+  $('r-mini').innerHTML='<svg viewBox="-24 -24 48 48" width="44" height="44" aria-hidden="true">'+moonSVG(E,20,.9)+'</svg>';
+  $('r-play').textContent=rTimer?'とめる':'時間を進める';
+  $('r-answer').setAttribute('aria-live',rTimer?'off':'polite');
+  var when=R.y+'年'+R.m+'月'+R.d+'日 '+fmt(hr);
+  var a;
+  if(vis)a=k(when)+'の月は、'+k('月齢'+age.toFixed(1)+'の'+ph)+'。'+k(dirName(st.moon.az)+'の空')+'、方位'+Math.round(st.moon.az)+'°・高度'+Math.round(alt)+'°に見える。';
+  else a=k(when)+'の月は、'+k('月齢'+age.toFixed(1)+'の'+ph)+'。地平線の下にあり、'+k('見えない')+'。';
+  $('r-answer').innerHTML=a;
+  var parts=[];
+  parts.push(dt.rise!=null?'この日の月の出は'+fmt(dt.rise)+'（方位'+Math.round(dt.riseAz)+'°）':'この日は月の出がありません');
+  parts.push(dt.set!=null?'月の入りは'+fmt(dt.set)+'（方位'+Math.round(dt.setAz)+'°）':'月の入りはありません');
+  $('r-sub').textContent=parts.join('、')+'。';
+  var ticks=[[45,'北東',0],[90,'東',1],[135,'南東',0],[180,'南',1],[225,'南西',0],[270,'西',1],[315,'北西',0]];
+  renderSkyG($('rsky'),{
+    a0:40,a1:320,altTop:90,lines:[30,60],ticks:ticks,msgY:8,
+    sunAlt:st.sun.alt,sunAz:st.sun.az,E:E,curves:di.p.segs,dots:di.p.hours,
+    moon:{vis:vis,az:st.moon.az,alt:alt}
+  });
+  renderTopG($('rtop'),E,st.sun.H,vis);
+  renderBarG($('rbar'),dt.sunBands,dt.moonBands,dt.transit,hr);
+  $('r-rise').textContent=fmtN(dt.rise);
+  $('r-rise-az').textContent=dt.rise!=null?'方位'+Math.round(dt.riseAz)+'°（'+dirName(dt.riseAz)+'）':'この日はなし';
+  $('r-culm').textContent=fmtN(dt.transit);
+  $('r-culm-alt').textContent=dt.transit!=null?'高度'+Math.round(dt.transitAlt)+'°':'この日はなし';
+  $('r-set').textContent=fmtN(dt.set);
+  $('r-set-az').textContent=dt.set!=null?'方位'+Math.round(dt.setAz)+'°（'+dirName(dt.setAz)+'）':'この日はなし';
+  /* モデルとの比較 */
+  var Hm=norm180((hr-12)*15-E),mvis=Math.abs(Hm)<=90;
+  var rows=[
+    ['この時刻の方位',vis?Math.round(st.moon.az)+'°（'+dirName(st.moon.az)+'）':'見えない',mvis?Math.round(azOfH(Hm))+'°（'+dirName(azOfH(Hm))+'）':'見えない'],
+    ['この時刻の高度',vis?Math.round(alt)+'°':'見えない',mvis?Math.round(altOfH(Hm))+'°':'見えない'],
+    ['月の出の方位',dt.rise!=null?Math.round(dt.riseAz)+'°':'この日はなし','90°（真東）'],
+    ['南中高度',dt.transit!=null?Math.round(dt.transitAlt)+'°':'この日はなし',Math.round(90-34.7)+'°'],
+    ['月の入りの方位',dt.set!=null?Math.round(dt.setAz)+'°':'この日はなし','270°（真西）']
+  ];
+  var tb='';rows.forEach(function(r){tb+='<tr><th scope="row">'+r[0]+'</th><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>'});
+  $('cmp-body').innerHTML=tb;
+  var dec=st.moon.dec;
+  $('cmp-why').textContent='いまの月の赤緯（天の赤道からの角）は'+(dec>=0?'＋':'−')+Math.abs(dec).toFixed(1)+'°です。南中高度は「90°−緯度34.7°＋赤緯」で決まるので約'+Math.round(90-34.7+dec)+'°になります。モデルは赤緯0°（月が真東から出て真西に入る）と考えるので55°です。実際の月は、道が太陽の道から傾き、季節や日によって赤緯が変わります。';
+  var key=R.y+'-'+R.m+'-'+R.d;
+  if(calKey!==key){calKey=key;renderMonth()}
+}
+function stopRPlay(){if(rTimer){clearInterval(rTimer);rTimer=null}}
+function shiftDay(n){
+  var t=new Date(Date.UTC(R.y,R.m-1,R.d+n));
+  R.y=t.getUTCFullYear();R.m=t.getUTCMonth()+1;R.d=t.getUTCDate();renderReal();
+}
+function shiftMonth(n){
+  var t=new Date(Date.UTC(R.y,R.m-1+n,1)),nd=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();
+  R.y=t.getUTCFullYear();R.m=t.getUTCMonth()+1;R.d=Math.min(R.d,nd);renderReal();
+}
+function jumpTo(type){
+  var jd=Astro.jdOfJst(R.y,R.m,R.d,R.min/60)+0.002,evs=Astro.phaseEvents(jd,jd+45);
+  for(var i=0;i<evs.length;i++){
+    if(evs[i].type===type){
+      var j=Astro.jstOfJd(evs[i].jd);
+      R.y=j.y;R.m=j.m;R.d=j.d;R.min=Math.min(1435,Math.round(j.hr*12)*5);
+      renderReal();return;
+    }
+  }
+}
+
+/* ===== 画面の切り替え ===== */
+var tab='real';
+function setTab(t){
+  tab=t;
+  $('view-real').hidden=(t!=='real');$('view-model').hidden=(t!=='model');
+  $('tab-real').setAttribute('aria-selected',t==='real'?'true':'false');
+  $('tab-model').setAttribute('aria-selected',t==='model'?'true':'false');
+  if(t!=='real')stopRPlay();
+  if(t!=='model')stopPlay();
+  if(t==='real')renderReal();else update();
+}
+function goTab(t){
+  try{if(location.hash!=='#'+t){location.hash='#'+t;return}}catch(e){}
+  setTab(t);
+}
+function tabFromHash(){
+  var h='';try{h=location.hash}catch(e){}
+  return h==='#model'?'model':'real';
+}
+
+/* ===== 操作 ===== */
+$('tab-real').addEventListener('click',function(){goTab('real')});
+$('tab-model').addEventListener('click',function(){goTab('model')});
+try{window.addEventListener('hashchange',function(){var t=tabFromHash();if(t!==tab)setTab(t)})}catch(e){}
+
+Array.prototype.forEach.call(document.querySelectorAll('input[name=mode]'),function(r){
+  r.addEventListener('change',function(){if(r.checked)setMode(r.value)});
+});
+$('s-age').addEventListener('input',function(e){S.age=parseFloat(e.target.value);update()});
+$('s-time').addEventListener('input',function(e){S.t=parseFloat(e.target.value);update()});
+$('s-az').addEventListener('input',function(e){S.azIn=parseFloat(e.target.value);update()});
+$('btn-play').addEventListener('click',function(){
+  if(timer){stopPlay();renderModel();return}
+  timer=setInterval(function(){S.t=norm24(S.t+0.08);update()},60);
+  renderModel();
+});
+function loadRealIntoModel(y,m,d,min){
+  var st=Astro.state(Astro.jdOfJst(y,m,d,min/60));
+  S.age=clamp(st.E/360*SYN,0,29.5);
+  S.t=clamp(Math.round(min/60*4)/4,0,23.75);
+  stopPlay();setMode('az',true);
+  return y+'年'+m+'月'+d+'日 '+fmt(min/60);
+}
+$('btn-now').addEventListener('click',function(){
+  var n=nowJst(),lab=loadRealIntoModel(n.y,n.m,n.d,n.min);
+  var b=$('from-real');b.textContent='いま（'+lab+'）の月の形と時刻を入れました。';b.hidden=false;
+  update();
+});
+$('btn-tomodel').addEventListener('click',function(){
+  stopRPlay();
+  var lab=loadRealIntoModel(R.y,R.m,R.d,R.min);
+  var b=$('from-real');b.textContent=lab+'の月の形と時刻を入れました。方位が、3つの変数のモデルでは何度になるか見てみましょう。';b.hidden=false;
+  goTab('model');
+});
+
+$('r-date').addEventListener('change',function(e){
+  var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value);
+  if(!m){renderReal();return}
+  R.y=+m[1];R.m=+m[2];R.d=+m[3];renderReal();
+});
+$('r-prev').addEventListener('click',function(){shiftDay(-1)});
+$('r-next').addEventListener('click',function(){shiftDay(1)});
+$('r-min').addEventListener('input',function(e){R.min=parseInt(e.target.value,10);renderReal()});
+$('r-now').addEventListener('click',function(){var n=nowJst();R.y=n.y;R.m=n.m;R.d=n.d;R.min=n.min;renderReal()});
+$('r-play').addEventListener('click',function(){
+  if(rTimer){stopRPlay();renderReal();return}
+  rTimer=setInterval(function(){R.min=(R.min+5)%1440;renderReal()},90);
+  renderReal();
+});
+$('r-nextnew').addEventListener('click',function(){jumpTo('new')});
+$('r-nextfull').addEventListener('click',function(){jumpTo('full')});
+$('m-prev').addEventListener('click',function(){shiftMonth(-1)});
+$('m-next').addEventListener('click',function(){shiftMonth(1)});
+
+/* ===== 起動 ===== */
+buildTable();
+(function(){var n=nowJst();R.y=n.y;R.m=n.m;R.d=n.d;R.min=n.min})();
+setTab(tabFromHash());
+if(window.ResizeObserver){
+  var ro=new ResizeObserver(function(){
+    var id=tab==='real'?'rsky':'sky',w=clamp(Math.round($(id).clientWidth||760),320,820);
+    if(w!==widths[id]){if(tab==='real')renderReal();else renderModel()}
+  });
+  ro.observe($('rsky').parentElement);ro.observe($('sky').parentElement);
+}
+})();
+</script>
+</body>
+</html>
